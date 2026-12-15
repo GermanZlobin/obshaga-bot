@@ -77,6 +77,7 @@ final class Vision {
     private static Block findHook(Screen.Pixels p) {
         // Look for the first small brass shape below a dark chain, above the room.
         int lo = 590, hi = 0, last = 0, count = 0;
+        double mass = 0, moment = 0;
         for (int y = Screen.SONY ? 125 : 208; y < 808; y++) {
             for (int x = 32; x < 558; x += 2) {
                 int r = p.red(x, y);
@@ -85,6 +86,10 @@ final class Vision {
                 if (g < 95 || g > 200 || r < g + 18) continue;
                 last = y;
                 count++;
+                // Subpixel centre: brass brightness weights each sampled column.
+                int w = r - g;
+                mass += w;
+                moment += w * x;
                 lo = Math.min(lo, x);
                 hi = Math.max(hi, x);
             }
@@ -94,10 +99,11 @@ final class Vision {
                     for (int cy = last - 42; cy <= last - 16; cy += 3)
                         for (int cx = lo - 5; cx <= hi + 5; cx++)
                             if (p.red(cx, cy) < 95 && p.green(cx, cy) < 105) chain++;
-                    if (chain > 12) return new Block((lo + hi + 1) * 0.5, last, hi - lo);
+                    if (chain > 12) return new Block(moment / mass, last, hi - lo);
                 }
                 lo = 590;
                 hi = count = 0;
+                mass = moment = 0;
             }
         }
         return null;
@@ -138,7 +144,11 @@ final class Vision {
             if (rightX >= Screen.W-5 && wall(p, leftX, by+40))
                 return new Block(leftX + 160, by, 321);
         }
-        if (best >= 290 && best < 375) return new Block(bx * .5, by, best);
+        if (best >= 290 && best < 375) {
+            double a = middle(p, by + 6), b = middle(p, by + 14);
+            double centre = Double.isFinite(a) && Double.isFinite(b) ? (a + b) / 2 : bx * .5;
+            return new Block(centre, by, best);
+        }
         // When a translucent bonus covers the edge, find both upright walls.
         int roof = hook.y < 295 ? normalRoof : hook.y + 395;
         double a = middle(p, roof+48), b = middle(p, roof+92);
@@ -161,7 +171,17 @@ final class Vision {
         while (l < 325 && !edge(p, l, y)) l++;
         while (r > 264 && !edge(p, r, y)) r--;
         if (Math.abs((r-l)-321) > 7) return Double.NaN;
-        return (r + l + 1) / 2.0;
+        // Interpolate the wall edges in the green channel for subpixel centres.
+        double left = l, right = r + 1;
+        if (l > 0) {
+            int g0 = p.green(l-1, y), g1 = p.green(l, y);
+            if (g0 - g1 > 20) left = l - 1 + (g0 - 150.0) / (g0 - g1);
+        }
+        if (r + 1 < Screen.W) {
+            int g0 = p.green(r, y), g1 = p.green(r+1, y);
+            if (g1 - g0 > 20) right = r + (150.0 - g0) / (g1 - g0);
+        }
+        return (left + right) / 2;
     }
 
     static double landingError(Screen.Pixels p, int roof) {

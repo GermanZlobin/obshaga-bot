@@ -93,11 +93,11 @@ public final class Tower {
             double offset = aim.target - 295;
             boolean incoming = offset * aim.baseSpeed < 0 && Math.abs(aim.baseSpeed) >= .015;
             double projected = offset + Math.max(-35, Math.min(35, aim.baseSpeed * 250));
-            if (!incoming && Math.abs(offset) > 145) return;
-            if (elapsed < 2500 && Math.abs(projected) > (incoming ? 133 : 113)) return;
-            if (!aim.precisePass() || age > 26 || wait < -1) return;
+            if (!incoming && Math.abs(offset) > 155) return;
+            if (elapsed < 2500 && Math.abs(projected) > (incoming ? 145 : 122)) return;
+            if (!aim.precisePass() || age > 28 || wait < -1) return;
         }
-        if (wait < -11 || wait > 24) return;
+        if (wait < -11 || wait > 28) return;
         if (wait > 1) Thread.sleep(Math.round(wait));
         double now = clock();
         if (now - frameTime > age + 35) return;
@@ -108,7 +108,7 @@ public final class Tower {
         previousOffset = timingOffset;
         aim.rememberDrop();
         feedback = true;
-        nextDrop = lastDrop + 415 + (Screen.SONY ? random.nextInt(40) : 0);
+        nextDrop = lastDrop + (Screen.SONY ? 415 + random.nextInt(40) : 360);
         if (Screen.SONY) {
             // Human-like surface: varied touch point, hold and cadence, while the
             // landing itself stays centred so the tower never sways.
@@ -241,7 +241,7 @@ public final class Tower {
                         (Screen.SONY || Math.abs(base.y - roofY) < 15)) adjust(p, base);
                 if (!aim.update(now, hook.x, base.x) || watch || now < nextDrop) continue;
                 if (!Screen.SONY && Math.abs(aim.target - 295) > 165) continue;
-                if (!Screen.SONY && now-lastDrop < 570 &&
+                if (!Screen.SONY && now-lastDrop < 500 &&
                         (unconfirmed > 0 || Math.abs(base.y - roofY) > 15)) continue;
                 if (goal > 0 && (score < 0 || unconfirmed >= 3 ||
                         (unconfirmed > 0 && goal - score <= 1000))) continue;
