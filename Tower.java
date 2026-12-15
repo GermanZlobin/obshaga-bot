@@ -102,6 +102,10 @@ public final class Tower {
             double offset = aim.target - 295;
             double projected = offset + Math.max(-35, Math.min(35, aim.baseSpeed * 250));
             if (Math.abs(offset) > DROP_RADIUS || Math.abs(projected) > DROP_RADIUS) return;
+            // Avoid adding momentum to a departing roof. Allow a recovery
+            // pass if the tower stays on one side for several swings.
+            if (Math.abs(projected) > 115 && offset * aim.baseSpeed > 0 &&
+                    Math.abs(aim.baseSpeed) > .015 && frameTime - lastDrop < 3500) return;
             if (!aim.precisePass() || age > 28 || wait < -1) return;
         }
         if (wait < -11 || wait > (Screen.SONY ? 28 : 33)) return;
@@ -246,8 +250,7 @@ public final class Tower {
                 if (Math.abs(base.x - 295) <= 150) lastCentered = now;
                 else if (now - lastCentered > 20000 && now - lastHint > 60000) {
                     lastHint = now;
-                    System.out.println("Башня сильно наклонена: сбросы почти не идут. " +
-                            "Начните новую партию вручную — подхвачу.");
+                    System.out.println("Крыша у края: жду подходящий проход крюка.");
                 }
                 // Start tracking before the incoming roof reaches the drop zone.
                 if (Math.abs(base.x - 295) > (Screen.SONY ? 145 : DROP_RADIUS + 20)) {

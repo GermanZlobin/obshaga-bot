@@ -31,7 +31,12 @@ final class Aim {
     double untilAligned() {
         double cap = 40;
         double drift = Math.max(-cap, Math.min(cap, baseSpeed * driftMs));
-        double destination = 295 + scale * (target - 295) + drift;
+        double offset = target - 295;
+        // When the roof lingers at an edge, bias the next room inward.
+        // Fade out on a moving roof so normal passes retain their calibration.
+        double pull = Math.min(7, Math.max(0, Math.abs(offset) - 115) * .09)
+                * Math.max(0, 1 - Math.abs(baseSpeed) / .08);
+        double destination = 295 + scale * offset + drift - Math.copySign(pull, offset);
         // Do not let phase() clamp an unreachable outer aim to the turning point.
         if (Math.abs(destination - 295) >= amplitude - 10) return Double.POSITIVE_INFINITY;
         return (phase(destination) - position) / speed;
