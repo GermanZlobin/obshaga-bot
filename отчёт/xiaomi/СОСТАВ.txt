@@ -1,0 +1,7 @@
+Папка Xiaomi: полное описание работ и все скрипты.
+
+Описание_работ_Xiaomi.pdf — полное описание проделанной работы (PDF).
+скрипты/ — все скрипты и артефакты, относящиеся к Xiaomi.
+последние_скрипты/ — последние версии скриптов (правки 15.12.2026):
+  Tower.java, Aim.java, Screen.java, watch_bots.py, run_detached.py,
+  probe_ctl.py, android/Player.java, android/AndroidManifest.xml.

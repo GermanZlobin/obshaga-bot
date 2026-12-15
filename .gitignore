@@ -1,0 +1,8 @@
+.cache/
+.venv/
+__pycache__/
+*.mp4
+*.mkv
+*.png
+*.jpg
+*.csv

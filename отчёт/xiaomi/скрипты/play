@@ -1,0 +1,56 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+sdk="${ANDROID_HOME:-$HOME/Android/Sdk}"
+adb="${ADB:-$(command -v adb || true)}"
+adb="${adb:-$sdk/platform-tools/adb}"
+if [[ ! -x "$adb" ]]; then
+    echo 'Нужен adb: укажите путь в переменной ADB.' >&2
+    exit 1
+fi
+usb=("$adb" -d)
+if [[ -n "${ANDROID_SERIAL:-}" ]]; then usb=("$adb" -s "$ANDROID_SERIAL"); fi
+if [[ "${1:-}" == "--help" ]]; then
+    cat <<'EOF'
+./play                     Только наблюдать, без касаний.
+./play --taps 10           Пробные 10 сбросов в открытой игре.
+./play --goal 1076000      Остановить сбросы около указанного счёта партии.
+Дополнительно: --lead 117  Упреждение, мс. Остановка: Ctrl+C.
+EOF
+    exit 0
+fi
+
+args=()
+while (($#)); do
+    case "$1" in
+        --goal|--taps|--lead)
+            if [[ ! "${2:-}" =~ ^[1-9][0-9]{0,7}$ ]]; then
+                echo "Нужно целое положительное число после $1." >&2
+                exit 2
+            fi
+            args+=("$1" "$2")
+            shift 2
+            ;;
+        *) echo "Неизвестный параметр: $1. См. ./play --help" >&2; exit 2 ;;
+    esac
+done
+if [[ "$("${usb[@]}" get-state)" != device ]]; then
+    echo 'Подключите телефон по USB и подтвердите отладку.' >&2
+    exit 1
+fi
+if [[ "$("${usb[@]}" shell getprop ro.build.version.sdk)" != 29 ||
+      "$("${usb[@]}" shell wm size)" != 'Physical size: 1080x2340' ]]; then
+    echo 'Калибровка рассчитана на Android 10 и экран 1080×2340.' >&2
+    exit 1
+fi
+jar=.cache/obshaga.jar
+for file in *.java build.sh; do
+    if [[ "$file" -nt "$jar" ]]; then
+        bash build.sh
+        break
+    fi
+done
+remote="/data/local/tmp/obshaga-$$-$RANDOM.jar"
+trap '"${usb[@]}" shell rm -f "$remote" >/dev/null 2>&1 || true' EXIT
+"${usb[@]}" push "$jar" "$remote" >/dev/null
+"${usb[@]}" shell -T "CLASSPATH=$remote" app_process / Tower "${args[@]}"
