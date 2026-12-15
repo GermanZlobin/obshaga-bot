@@ -6,6 +6,7 @@ import java.util.Random;
 
 /** One foreground game session. Never opens Telegram or replays a failed round. */
 public final class Tower {
+    private static final int DROP_RADIUS = 225;
     private final Random random = new Random();
     private final Aim aim = new Aim();
     interface GameScreen {
@@ -60,10 +61,18 @@ public final class Tower {
         }
         repeats++;
         if (value < 0 || repeats < 2) return;
-        if (score >= 0 && (value < score - 1000 || value > score + 300 * (unconfirmed+1))) return;
+        // OCR glitches are transient. A persistent large jump in either
+        // direction is a penalty or a manually restarted round, not a misread.
+        if (score >= 0 && Math.abs(value - score) > 300 * (unconfirmed+1) && repeats < 10) return;
         // A penalty can lower the counter. Verify it longer than a normal gain.
         if (value < score && repeats < 5) return;
         if (value != score) {
+            if (score >= 0 && value < score - 1000) {
+                aim.reset();
+                feedback = false;
+                nextDrop = now + 400;
+                System.out.printf("Смена счёта: %d → %d%n", score, value);
+            }
             score = value;
             unconfirmed = 0;
             System.out.printf("Счёт %d · сбросов %d · упреждение %.0f мс%n", score, drops, lead);
@@ -88,16 +97,13 @@ public final class Tower {
         if (age < 0 || age > 38) return;
         double wait = aim.untilAligned() - lead - age + timingOffset;
         if (!Screen.SONY) {
-            // Take an incoming pass early, before the tower crosses the centre.
-            double elapsed = frameTime - lastDrop;
+            // Use both halves of the sweep, including consecutive outer drops.
             double offset = aim.target - 295;
-            boolean incoming = offset * aim.baseSpeed < 0 && Math.abs(aim.baseSpeed) >= .015;
             double projected = offset + Math.max(-35, Math.min(35, aim.baseSpeed * 250));
-            if (!incoming && Math.abs(offset) > 155) return;
-            if (elapsed < 2500 && Math.abs(projected) > (incoming ? 145 : 122)) return;
+            if (Math.abs(offset) > DROP_RADIUS || Math.abs(projected) > DROP_RADIUS) return;
             if (!aim.precisePass() || age > 28 || wait < -1) return;
         }
-        if (wait < -11 || wait > 28) return;
+        if (wait < -11 || wait > (Screen.SONY ? 28 : 33)) return;
         if (wait > 1) Thread.sleep(Math.round(wait));
         double now = clock();
         if (now - frameTime > age + 35) return;
@@ -135,7 +141,17 @@ public final class Tower {
         int contacts = 0, boardY = -1;
         boolean started = false;
         while (true) {
-            try (Image image = screen.next()) {
+            Image image = screen.next();
+            if (image == null) {
+                double idle = clock();
+                if (idle - lastSeen > 10000 && idle - lastWaitLog > 60000) {
+                    lastWaitLog = idle;
+                    System.out.println("Ожидание: экран статичен, кадров нет. " +
+                            "Начните новую партию вручную — подхвачу.");
+                }
+                continue;
+            }
+            try (image) {
                 double now = image.getTimestamp() * 1e-6;
                 Screen.Pixels p = new Screen.Pixels(image);
                 // Between rounds the process stays alive and waits: the round
@@ -226,7 +242,7 @@ public final class Tower {
                 }
                 lastSeen = now;
                 // Start tracking before the incoming roof reaches the drop zone.
-                if (Math.abs(base.x - 295) > (Screen.SONY ? 145 : 175)) {
+                if (Math.abs(base.x - 295) > (Screen.SONY ? 145 : DROP_RADIUS + 20)) {
                     aim.reset();
                     continue;
                 }
@@ -240,9 +256,11 @@ public final class Tower {
                 if (feedback && now-lastDrop > (Screen.SONY ? 570 : 460) &&
                         (Screen.SONY || Math.abs(base.y - roofY) < 15)) adjust(p, base);
                 if (!aim.update(now, hook.x, base.x) || watch || now < nextDrop) continue;
-                if (!Screen.SONY && Math.abs(aim.target - 295) > 165) continue;
                 if (!Screen.SONY && now-lastDrop < 500 &&
                         (unconfirmed > 0 || Math.abs(base.y - roofY) > 15)) continue;
+                // Three misses in a row must not deadlock the bot: if the
+                // counter stayed silent for 4 s, allow drops again.
+                if (unconfirmed >= 3 && now - lastDrop > 4000) unconfirmed = 0;
                 if (goal > 0 && (score < 0 || unconfirmed >= 3 ||
                         (unconfirmed > 0 && goal - score <= 1000))) continue;
                 if (Screen.SONY && random.nextInt(100) < 12) {

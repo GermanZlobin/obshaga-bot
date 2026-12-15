@@ -72,7 +72,9 @@ final class Screen implements AutoCloseable, Tower.GameScreen {
             Image image = reader.acquireLatestImage();
             if (image != null) return image;
         }
-        throw new IllegalStateException("Нет новых кадров.");
+        // A static screen (bulletin, round end) produces no frames: wait,
+        // do not kill the session.
+        return null;
     }
 
     private void send(long start, int action, float x, float y) throws Exception {

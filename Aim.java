@@ -32,6 +32,8 @@ final class Aim {
         double cap = 40;
         double drift = Math.max(-cap, Math.min(cap, baseSpeed * driftMs));
         double destination = 295 + scale * (target - 295) + drift;
+        // Do not let phase() clamp an unreachable outer aim to the turning point.
+        if (Math.abs(destination - 295) >= amplitude - 10) return Double.POSITIVE_INFINITY;
         return (phase(destination) - position) / speed;
     }
 
@@ -39,7 +41,11 @@ final class Aim {
 
     boolean precisePass() {
         // A short or noisy fit extrapolates poorly over the input delay.
-        return n >= 5 && t[n-1] - t[0] >= 64 && hookNoise <= 2.8 && roofNoise <= 2;
+        if (n < 4 || t[n-1] - t[0] < 64) return false;
+        // With one frame missing, require a cleaner fit and a fully visible roof.
+        if (n == 4) return Math.abs(target - 295) <= 120 &&
+                hookNoise <= 1.6 && roofNoise <= 1.2;
+        return hookNoise <= 2.8 && roofNoise <= 2;
     }
 
     boolean update(double now, double hook, double floor) {
