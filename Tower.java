@@ -27,6 +27,7 @@ public final class Tower {
     private double previousSpeed, previousOffset;
     private boolean feedback;
     private double breakUntil, nextBreakAt, lastWaitLog;
+    private double lastCentered, lastHint;
     private int score = -1, candidate = -1, repeats, drops, unconfirmed;
     private double lastRead, lastDrop, lastSeen, nextDrop;
 
@@ -135,6 +136,7 @@ public final class Tower {
     void play() throws Exception {
         boolean watch = goal == 0 && limit == 0;
         double start = clock(), board = -1, lastReport = start;
+        lastCentered = start;
         nextDrop = start + 400;
         lastSeen = lastDrop = start;
         nextBreakAt = start + (18 + random.nextInt(13)) * 60000.0;
@@ -241,6 +243,12 @@ public final class Tower {
                     continue;
                 }
                 lastSeen = now;
+                if (Math.abs(base.x - 295) <= 150) lastCentered = now;
+                else if (now - lastCentered > 20000 && now - lastHint > 60000) {
+                    lastHint = now;
+                    System.out.println("Башня сильно наклонена: сбросы почти не идут. " +
+                            "Начните новую партию вручную — подхвачу.");
+                }
                 // Start tracking before the incoming roof reaches the drop zone.
                 if (Math.abs(base.x - 295) > (Screen.SONY ? 145 : DROP_RADIUS + 20)) {
                     aim.reset();
